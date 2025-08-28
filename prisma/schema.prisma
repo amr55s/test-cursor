@@ -1,0 +1,134 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String?
+  email     String   @unique
+  image     String?
+  role      Role     @default(STUDENT)
+  accounts  Account[]
+  sessions  Session[]
+  classes   Class[]  @relation("InstructorClasses")
+  enrollments Enrollment[]
+  messages  Message[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum Role {
+  INSTRUCTOR
+  STUDENT
+}
+
+model Class {
+  id          String   @id @default(cuid())
+  title       String
+  code        String   @unique   // 6-8 chars join code
+  inviteToken String   @unique   // link token
+  instructor  User     @relation("InstructorClasses", fields: [instructorId], references: [id])
+  instructorId String
+  members     Enrollment[]
+  files       FileObject[]
+  assessments Assessment[]
+  meetings    Meeting[]
+  messages    Message[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Enrollment {
+  id       String @id @default(cuid())
+  user     User   @relation(fields: [userId], references: [id])
+  userId   String
+  class    Class  @relation(fields: [classId], references: [id])
+  classId  String
+  role     Role   @default(STUDENT)
+  joinedAt DateTime @default(now())
+  @@unique([userId, classId])
+}
+
+model FileObject {
+  id        String  @id @default(cuid())
+  class     Class   @relation(fields: [classId], references: [id])
+  classId   String
+  key       String  // S3 key
+  name      String
+  size      Int
+  mime      String
+  uploadedBy String
+  createdAt DateTime @default(now())
+}
+
+model Assessment {
+  id        String   @id @default(cuid())
+  class     Class    @relation(fields: [classId], references: [id])
+  classId   String
+  title     String
+  items     Json     // [{type:'mcq', q, options, correctIndex}, ...]
+  createdBy String
+  createdAt DateTime @default(now())
+}
+
+model Meeting {
+  id        String   @id @default(cuid())
+  class     Class    @relation(fields: [classId], references: [id])
+  classId   String
+  title     String
+  startAt   DateTime
+  endAt     DateTime
+  notes     String?
+  createdAt DateTime @default(now())
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  class     Class    @relation(fields: [classId], references: [id])
+  classId   String
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  content   String
+  kind      MessageKind @default(TEXT) // TEXT | AI | SYSTEM
+  createdAt DateTime @default(now())
+}
+
+enum MessageKind {
+  TEXT
+  AI
+  SYSTEM
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
